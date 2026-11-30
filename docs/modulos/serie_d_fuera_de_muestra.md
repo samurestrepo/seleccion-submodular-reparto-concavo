@@ -50,11 +50,11 @@ Pendiente log-log: **predicha 0,62, medida 0,78** (con una sola constante se esp
 Otra serie de entrenamiento o de prueba: pasar otras rutas a `calcular`. Si se vuelven a medir d o e, correr el script de nuevo y actualizar esta ficha, el informe y los valores esperados de la prueba.
 
 ## Pruebas
-`pruebas/test_serie_d_fuera_de_muestra.py` (10 pruebas): a y b, el error de cada punto (tolerancia de 0,05 puntos porcentuales) y las dos pendientes contra los valores del informe, leyendo los CSV del repositorio; con datos exactos del modelo recupera a y b con error 0; una serie e con dos N se rechaza; el CSV del repositorio es igual, línea por línea (sin depender de LF o CRLF), a lo que escribe el script; `--help` y `-h` salen con 0 en consola cp1252 sin cambiar el CSV (bytes y fecha); `main(["--help"])` no lee ni escribe; un argumento desconocido da código 2.
+`pruebas/test_serie_d_fuera_de_muestra.py` (11 pruebas): a y b, el error de cada punto (tolerancia de 0,05 puntos porcentuales) y las dos pendientes contra los valores del informe, leyendo los CSV del repositorio; con datos exactos del modelo recupera a y b con error 0; una serie e con dos N se rechaza; el CSV del repositorio coincide con lo que escribe el script: mismas filas y columnas, los textos exactos y los números con `math.isclose(rel_tol=1e-12)`, porque el último decimal de `repr` puede cambiar entre versiones de Python (en 3.10 sale …527 donde el CSV, hecho con 3.14, dice …528; P-7 fase 2), y una prueba aparte fija esa regla; `--help` y `-h` salen con 0 en consola cp1252 sin cambiar el CSV (bytes y fecha); `main(["--help"])` no lee ni escribe; un argumento desconocido da código 2.
 
 ## Preguntas probables en la sustentación
 - **¿Por qué no basta el ajuste conjunto?** Porque sus constantes se calculan en parte con los puntos de d: que «ajuste» no prueba nada. Fuera de muestra, d no influye en a ni en b.
 - **¿Qué dice el −35,9 % en N = 16000?** Que con las constantes de N = 100 el reparto en N grande es más lento de lo predicho: el costo por operación crece con N, cosa que ninguna constante fija capta.
 - **¿Contradice O(N + B(1 + lg N))?** No: la cota es asintótica y no fija constantes.
 
-_Última actualización: 2026-11-17 · creación (P-6 fase 1)_
+_Última actualización: 2026-11-30 · la prueba del CSV compara los números con tolerancia relativa 1e-12 (P-7 fase 2)_

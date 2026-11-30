@@ -6,6 +6,7 @@ Los lugares se indican por el comentario `# línea N del pseudocódigo` del cód
 | Cambio pedido | Dónde | Efecto en la complejidad | Verificar |
 |---|---|---|---|
 | Desempatar por el mayor índice | Ver receta 1 | Ninguno en la ronda; el reparto solo suma ordenar S | `python -m pytest`; 7 pruebas cambian lo esperado |
+| Mostrar una medida más en la salida (una métrica) | `red/metricas.py`: una función y una línea en `METRICAS`; se pide con `scripts/sustentacion.py --metricas` (ver `docs/agente/SUSTENTACION.md`, sección 2) | Ninguno en la ronda: se calcula después, fuera del reloj, leyendo la corrida (O(\|S\|) en las de ejemplo) | `pruebas/test_sustentacion.py` |
 | Mostrar cuántas llamadas a f se hicieron | Ya está: `llamadas_ganancia` en `salida.json`, en la traza y verificado contra la fórmula | Ninguno; confirma Θ(N·k) | Debe dar k·N − k(k−1)/2 |
 | Contar las operaciones del montículo | Ya está: `extracciones` e `inserciones` en `reparto.py` | Ninguno | Sin topes deben valer B; con topes, extracciones = Σ x_i e inserciones = Σ x_i − nodos en su tope |
 | Nueva familia de utilidad (por ejemplo, a·x/(1+x)) | `utilidades.py`: clase nueva con `valor`, `ganancia`, `revisar_forma` y `describir`, más un `if` en `crear_utilidad` | Ninguno si Δ sigue siendo O(1) | Prueba de creciente y cóncava |

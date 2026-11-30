@@ -7,6 +7,8 @@ Es la fuente de verdad sobre **cómo se trabaja aquí**. El estado del trabajo e
 
 ## 1. Antes de hacer cualquier cosa
 
+**Modo sustentación:** lee primero `docs/agente/SUSTENTACION.md` y trabaja en la rama `sustentacion` (nunca en `main`, que queda como se entregó).
+
 0. `git pull` para traer lo último: GitHub es la única fuente de verdad.
 1. Lee `docs/agente/BITACORA_TECNICA.md`: estado actual, último cambio y pendientes.
 2. Lee `docs/agente/MAPA_DEL_CODIGO.md`: qué archivo hace qué y dónde está su documentación.

@@ -27,6 +27,8 @@ Qué hace cada archivo y dónde está su documentación. **Planeado** significa 
 | `scripts/serie_d_fuera_de_muestra.py` | Prueba fuera de muestra de la serie d (informe final §11.3, punto 2): estima a y b solo con `e_reparto_varia_B.csv` (recta en B con N = 100), predice `d_reparto_varia_N.csv` y escribe `resultados/experimentos/d_fuera_de_muestra.csv` (error por punto, a, b, pendientes log-log predicha y medida). No mide nada; `--help` no ejecuta nada | `docs/modulos/serie_d_fuera_de_muestra.md` | hecho |
 | `scripts/experimentos.py` | Mide el tiempo y el conteo de 13 series: a–h de la solución base (voraz Parte 2, reparto Parte 1 voraz y PD, fuerza bruta) e i–m de las variantes (ic, im, j, k: variante a; l: variante b; m: c2), y escribe CSV y gráficas en `resultados/experimentos/`. Las nuevas se corren solas con `--series i j k l m` | `docs/modulos/experimentos.md` | hecho |
 | `ejecutar.py` | Línea de comandos: correr un caso o una carpeta de casos | `docs/modulos/ejecutar.md` | hecho |
+| `scripts/sustentacion.py` | Runner de la sustentación (P-7): casos o `--generar`, barridos de `--k` y `--B`, las variantes de `ejecutar.py`, verificación contra `exacto.py` y `pd_reparto.py` (`[COINCIDE]`/`[DIFIERE]`), un bloque de ≤ 100 caracteres por corrida y tabla resumen; escribe `.txt`, `.md` y `.csv` en `resultados/sustentacion/`. No implementa algoritmos | `docs/modulos/sustentacion.md` | hecho |
+| `red/metricas.py` | Registro `METRICAS` (nombre → función) de métricas enchufables del runner: cada una lee una corrida terminada y devuelve un número o un texto. Tres de ejemplo | `docs/modulos/metricas.md` | hecho |
 | `red/__init__.py` | Marca `red/` como paquete de Python | — | hecho |
 
 ## Otros
@@ -34,7 +36,10 @@ Qué hace cada archivo y dónde está su documentación. **Planeado** significa 
 |---|---|
 | `CLAUDE.md` | Reglas de trabajo del repositorio; se lee al abrir cualquier sesión |
 | `.claude/agents/ingeniero-red.md` | Definición del agente `ingeniero-red` |
-| `.gitignore` | Lo que git no versiona: `__pycache__/`, `*.pyc`, `.pytest_cache/`, `.venv/` |
+| `.gitignore` | Lo que git no versiona: `__pycache__/`, `*.pyc`, `.pytest_cache/`, `.venv/` y `resultados/sustentacion/` (decisión 62) |
+| `docs/agente/SUSTENTACION.md` | Guía del día de la sustentación (rama `sustentacion`): comandos con salidas reales, cómo agregar una métrica, del pedido a la receta, lista de chequeo y plantilla de mini-informe |
+| `pruebas/test_sustentacion.py` | Runner de sustentación y registro de métricas: la docente con `--sin-tiempos`, líneas ≤ 100, determinismo, barridos (3 k → 3 bloques y 3 filas), valor inválido sin cortar el barrido, variantes a, b, c1, c2, `--generar` determinista y una métrica de prueba que aparece sola |
+| `resultados/sustentacion/` | Salidas de `scripts/sustentacion.py` (`.txt`, `.md`, `.csv` y los `.json` de `--generar`). **No se versiona** (`.gitignore`, decisión 62): se regenera con la misma orden; para guardar una, `git add -f` |
 | `pruebas/` | Pruebas con pytest: `test_<módulo>.py`, más `test_ronda.py` (integración) y `test_ejecutar.py` (línea de comandos). Pasan desde la raíz y desde `pruebas/`, y escriben solo en `tmp_path` |
 | `pruebas/test_verificacion.py` | Ramas de fallo de las verificaciones y revisión de la concavidad, con su costo medido sin reloj |
 | `pruebas/test_traza.py` | Lo que anota la traza y el reporte de un caso válido o rechazado |

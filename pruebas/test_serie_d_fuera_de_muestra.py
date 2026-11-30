@@ -7,6 +7,7 @@ CSV guardado coincide con lo calculado; y que --help no lee ni escribe nada.
 
 import csv
 import importlib.util
+import math
 import os
 import subprocess
 import sys
@@ -75,11 +76,46 @@ def test_serie_e_con_varios_N_se_rechaza():
                                       {"N": 200, "B": 2000, "t_min": 2.0}])
 
 
+def _como_numero(texto):
+    """El número de una celda del CSV, o None si la celda es texto (o está vacía)."""
+    try:
+        return float(texto)
+    except ValueError:
+        return None
+
+
+def _leer_celdas(ruta):
+    """Las filas del CSV como listas de celdas (csv.reader ignora si el fin de línea es LF o CRLF)."""
+    with open(ruta, newline="", encoding="utf-8") as archivo:
+        return list(csv.reader(archivo))
+
+
 def test_el_csv_del_repositorio_coincide_con_lo_calculado(resultado, tmp_path):
+    """Mismas filas y columnas; texto exacto y números con tolerancia relativa 1e-12 (P-7, fase 2).
+
+    No se compara byte a byte: el último decimal de repr puede cambiar entre versiones de Python
+    (en 3.10 sale ...527 donde el CSV, hecho con 3.14, dice ...528).
+    """
     nuevo = tmp_path / "d_fuera_de_muestra.csv"
     _cargar().escribir_csv(nuevo, resultado)
-    # Se compara el texto línea por línea: git puede guardar el CSV con LF y sacarlo con CRLF.
-    assert nuevo.read_text(encoding="utf-8").splitlines() == CSV.read_text(encoding="utf-8").splitlines()
+    calculado, guardado = _leer_celdas(nuevo), _leer_celdas(CSV)
+    assert len(calculado) == len(guardado)
+    for numero, (fila_c, fila_g) in enumerate(zip(calculado, guardado)):
+        assert len(fila_c) == len(fila_g), numero
+        for celda_c, celda_g in zip(fila_c, fila_g):
+            x, y = _como_numero(celda_c), _como_numero(celda_g)
+            if x is None or y is None:
+                assert celda_c == celda_g, (numero, celda_c, celda_g)
+            else:
+                assert math.isclose(x, y, rel_tol=1e-12), (numero, celda_c, celda_g)
+
+
+def test_la_comparacion_tolera_el_ultimo_decimal_pero_no_un_texto_distinto():
+    """La regla de la prueba anterior: ...527 y ...528 son iguales; 'a_s' y 'b_s' no."""
+    x, y = _como_numero("0.0027777532804682255"), _como_numero("0.0027777532804682256")
+    assert math.isclose(x, y, rel_tol=1e-12)
+    assert not math.isclose(x, 0.0027777533, rel_tol=1e-12)   # difiere en el 8.º dígito
+    assert _como_numero("a_s") is None and _como_numero("") is None
 
 
 @pytest.mark.parametrize("opcion", ["--help", "-h"])
