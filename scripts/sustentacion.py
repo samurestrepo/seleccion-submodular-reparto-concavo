@@ -7,6 +7,7 @@ Uso (desde la raíz del repositorio; más ejemplos con --help):
     python scripts/sustentacion.py casos/profesora --k 3 4 5
     python scripts/sustentacion.py --generar 12 --semilla 7 --k 3 --B 20
     python scripts/sustentacion.py casos/profesora --metricas razon_f_opt --sin-tiempos
+    python scripts/sustentacion.py casos/profesora --intercambio --k 4 5
 
 Por cada combinación (caso, k, B) hay una corrida y un bloque en la consola (con la variante b, un
 bloque por ronda). Escribe en --salida <nombre>.txt (lo mismo que la consola), <nombre>.md (tabla
@@ -32,8 +33,9 @@ from red import metricas  # noqa: E402
 from red.entrada import ErrorDeFormato, leer_instancia, nombre_del_caso  # noqa: E402
 from red.exacto import LIMITE_COMBINACIONES, DemasiadasCombinaciones, seleccionar_exacto  # noqa: E402
 from red.generador import generar_instancia, generar_instancia_influencia  # noqa: E402
+from red.intercambio_seleccion import MAX_PASADAS  # noqa: E402
 from red.pd_reparto import repartir_pd  # noqa: E402
-from red.ronda import REPETICIONES, ejecutar_ronda  # noqa: E402
+from red.ronda import REPETICIONES, SOLO_BASE, ejecutar_ronda  # noqa: E402
 from red.utilidades import UtilidadLog  # noqa: E402
 from red.variante_costos import seleccionar_exacto_costos  # noqa: E402
 from red.variante_rondas import MODOS, PROBABILIDAD_FALLO, SEMILLA_FALLOS, ejecutar_rondas  # noqa: E402
@@ -61,6 +63,8 @@ ejemplos:
       genera una instancia (formato de la docente) y la guarda junto a la salida
   python scripts/sustentacion.py casos/profesora --variante b --modo-fallo permanente --semilla-fallos 3
       variante b: un bloque por ronda
+  python scripts/sustentacion.py casos/profesora --intercambio --k 4 5
+      busqueda local por intercambio despues del voraz (solo la solucion base)
   python scripts/sustentacion.py casos/profesora --sin-tiempos
       salida sin tiempos: dos corridas iguales dan archivos iguales
 
@@ -102,6 +106,9 @@ def leer_argumentos(argumentos=None):
     v.add_argument("--beta", type=_beta, default=BETA, help=f"variantes c1 y c2: beta ({BETA})")
     v.add_argument("--limite-repartos", type=_entero_positivo, default=LIMITE_REPARTOS,
                    help=f"variante c2: maximo de repartos del exacto por enumeracion ({LIMITE_REPARTOS})")
+    i = p.add_argument_group("busqueda local (red/intercambio_seleccion.py)")
+    i.add_argument("--intercambio", action="store_true",
+                   help="intercambio 1 a 1 despues del voraz de seleccion (solo solucion base)")
     s = p.add_argument_group("salida")
     s.add_argument("--metricas", nargs="+", default=[], metavar="NOMBRE",
                    help="metricas de red/metricas.py: " + ", ".join(metricas.METRICAS))
@@ -116,6 +123,8 @@ def leer_argumentos(argumentos=None):
         p.error(f"metricas desconocidas: {desconocidas}; las registradas son {list(metricas.METRICAS)}")
     if not a.rutas and a.generar is None:
         p.error("falta la entrada: una ruta (archivo o carpeta) o --generar N")
+    if a.intercambio and a.variante is not None:
+        p.error(SOLO_BASE)
     if a.generar is not None and (a.k is None or a.B is None):
         p.error("con --generar hay que dar --k y --B")
     return a
@@ -165,7 +174,7 @@ def correr_variante(instancia, a):
     if a.variante in MODELOS:
         limite = 0 if a.sin_exacto else a.limite_repartos   # límite 0: la enumeración no corre
         return ejecutar_variante_c(instancia, a.variante, a.beta, a.repeticiones, limite)
-    return ejecutar_ronda(instancia, a.repeticiones, a.variante)
+    return ejecutar_ronda(instancia, a.repeticiones, a.variante, a.intercambio, MAX_PASADAS)
 
 
 def texto_variante(a):
@@ -268,6 +277,7 @@ def corrida_de_una_ronda(instancia, caso, resultado, a):
                        f"{k}·{N} − {k * (k - 1) // 2} = {esperado}", sel["llamadas_ganancia"] == esperado)
         c["cota"] = (1 - (1 - 1 / k) ** k, "1 − (1 − 1/k)^k")
     c["OPT"], c["S_opt"], c["texto_opt"] = referencia_seleccion(instancia, a, a.variante)
+    c["intercambio"] = resultado.get("intercambio")   # con él, S y f de la corrida son los finales
 
     # Reparto de referencia
     if a.sin_exacto:
@@ -285,6 +295,7 @@ def corrida_de_una_ronda(instancia, caso, resultado, a):
         c["extra"].append(f"beta = {a.beta}; aristas dentro de S = {resultado['variante_c']['aristas_en_S']}")
     t = resultado["tiempos_segundos"]
     c["tiempos"] = (t["repeticiones"], t["seleccion"]["mediana"], t["reparto"]["mediana"])
+    c["tiempo_intercambio"] = t["intercambio"]["mediana"] if "intercambio" in t else None
     c["todas_cumplen"] = resultado["todas_cumplen"]
     c["fallas"] = _fallas(resultado["verificaciones"])
     return c
@@ -416,6 +427,32 @@ def tabla_texto(encabezado, filas, fijas=1):
     return lineas
 
 
+def linea_razon(c, f, etiqueta):
+    """«etiqueta = f/OPT [COINCIDE|DIFIERE]; garantía …» para un valor f de la selección. O(1)."""
+    razon = metricas.razon_f_opt({"OPT": c["OPT"], "f": f})
+    garantia = "cumple" if razon >= c["cota"][0] - TOLERANCIA else "NO cumple"
+    return (f"  {etiqueta} = {razon:.6f} {_marca(_iguales(f, c['OPT']))}; garantía "
+            f"{c['cota'][1]} = {c['cota'][0]:.4f}: {garantia}")
+
+
+def lineas_intercambio(c):
+    """La parte del bloque de la búsqueda local: cambios, S final, f, razón y contadores. O(k + cambios)."""
+    r = c["intercambio"]
+    L = ["Búsqueda local por intercambio (después del voraz)"]
+    for cambio in r["cambios"]:
+        L.append(f"  pasada {cambio['pasada']}, prueba {cambio['prueba']}: sale {cambio['sale']}, entra "
+                 f"{cambio['entra']}; f = {cambio['valor_antes']:.5f} → {cambio['valor_despues']:.5f}")
+    if not r["cambios"]:
+        L.append("  ningún intercambio mejora: se queda el S del voraz")
+    L.append(f"  S final (el que se reparte) = {_ids(c['S'])}")
+    L.append(f"  f(S) del voraz = {r['valor_voraz']:.5f}; f(S) con intercambio = {c['f']:.5f}")
+    if c["OPT"] is not None:
+        L.append(linea_razon(c, c["f"], "razón después, f(S)/OPT"))
+    limite = f" (paró por el límite de {r['max_pasadas']})" if r["por_limite"] else ""
+    L.append(f"  pasadas = {r['pasadas']}, pruebas = {r['pruebas']}{limite}")
+    return L
+
+
 def bloque(c, numero, total, a):
     """Las líneas del bloque de una corrida, listas para pantallazo (≤ ANCHO caracteres). O(|S| + métricas)."""
     titulo = f"Corrida {numero} de {total} | caso {c['caso']} | variante {texto_variante(a)}"
@@ -428,8 +465,10 @@ def bloque(c, numero, total, a):
         return ajustar(L)
     L += c["extra"]
     L.append("Parte 2, selección (voraz)")
-    L.append(f"  S, en el orden de selección = {_ids(c['S'])}")
-    L.append(f"  f(S) = {c['f']:.5f}")
+    r = c.get("intercambio")
+    S_voraz, f_voraz = (c["S"], c["f"]) if r is None else (r["S_voraz"], r["valor_voraz"])
+    L.append(f"  S, en el orden de selección = {_ids(S_voraz)}")
+    L.append(f"  f(S) = {f_voraz:.5f}")
     texto, cumple = c["conteo"]
     if c["variante"] == "a":   # en (a) el conteo es una cota, no una fórmula exacta
         L.append(f"  {texto} {'[CUMPLE]' if cumple else '[NO CUMPLE]'}")
@@ -439,10 +478,9 @@ def bloque(c, numero, total, a):
         L.append(f"  {c['texto_opt']}")
     else:
         L.append(f"  exacto ({c['texto_opt']}): OPT = {c['OPT']:.5f}, S* = {_ids(c['S_opt'])}")
-        razon = metricas.razon_f_opt(c)
-        garantia = "cumple" if razon >= c["cota"][0] - TOLERANCIA else "NO cumple"
-        L.append(f"  f(S)/OPT = {razon:.6f} {_marca(_iguales(c['f'], c['OPT']))}; garantía "
-                 f"{c['cota'][1]} = {c['cota'][0]:.4f}: {garantia}")
+        L.append(linea_razon(c, f_voraz, "f(S)/OPT" if r is None else "razón antes, f(S)/OPT"))
+    if r is not None:
+        L += lineas_intercambio(c)
     L.append("Parte 1, reparto" + (" (voraz unidad por unidad; u = a_j·ln(1 + z_j))" if c["variante"] == "c2"
                                    else " (voraz con montículo)"))
     filas = [[str(i), c["x"][i], f"{c['u'][i]:.4f}"] for i in c["S"]]
@@ -455,7 +493,8 @@ def bloque(c, numero, total, a):
         L.append(f"  reparto óptimo ({c['texto_ref']}): U* = {c['U_ref']:.4f} {_marca(_iguales(c['U'], c['U_ref']))}")
     if not a.sin_tiempos:
         R, ts, tr = c["tiempos"]
-        L.append(f"Tiempos (mediana de {R}): selección {ts:.6f} s, reparto {tr:.6f} s")
+        extra = "" if r is None else f", intercambio {c['tiempo_intercambio']:.6f} s"
+        L.append(f"Tiempos (mediana de {R}): selección {ts:.6f} s, reparto {tr:.6f} s{extra}")
     if a.metricas:
         L.append("Métricas")
         L += [f"  {nombre} = {metricas.a_texto(valor)}" for nombre, valor in c["metricas"]]
@@ -472,11 +511,14 @@ def columnas(a, con_ronda):
     Lo más pedido va primero (en la consola, si la tabla no cabe en 100 caracteres, el resto pasa a
     una segunda tabla): resultado, si coincide con el exacto, si cumple, y las métricas pedidas.
     """
-    cols = ["n", "caso", "variante"] + (["ronda"] if con_ronda else []) + [
-        "N", "k", "B", "S", "f(S)", "f/OPT", "U", "reparto", "cumple"] + list(a.metricas) + [
-        "llamadas", "OPT", "U*"]
+    comunes = ["n", "caso", "variante"] + (["ronda"] if con_ronda else []) + ["N", "k", "B", "S"]
+    if a.intercambio:   # antes (voraz) y después, con el OPT junto a las dos razones
+        cols = comunes + ["f voraz", "f interc.", "OPT", "razón antes", "razón después", "pasadas", "pruebas",
+                          "U", "reparto", "cumple"] + list(a.metricas) + ["llamadas", "U*"]
+    else:
+        cols = comunes + ["f(S)", "f/OPT", "U", "reparto", "cumple"] + list(a.metricas) + ["llamadas", "OPT", "U*"]
     if not a.sin_tiempos:
-        cols += ["t_sel (s)", "t_rep (s)"]
+        cols += ["t_sel (s)", "t_rep (s)"] + (["t_int (s)"] if a.intercambio else [])
     return cols
 
 
@@ -502,6 +544,15 @@ def fila(c, numero, a, con_ronda, exacta):
               "llamadas": c["llamadas"], "cumple": c["todas_cumplen"]})
     if not a.sin_tiempos:
         f["t_sel (s)"], f["t_rep (s)"] = num(c["tiempos"][1], 6), num(c["tiempos"][2], 6)
+    r = c.get("intercambio")
+    if r is not None:
+        hay_opt = c["OPT"] is not None
+        antes = metricas.razon_f_opt({"OPT": c["OPT"], "f": r["valor_voraz"]}) if hay_opt else None
+        f.update({"f voraz": num(r["valor_voraz"], 5), "f interc.": f["f(S)"], "razón antes": num(antes, 6),
+                  "razón después": num(razon if hay_opt else None, 6),
+                  "pasadas": r["pasadas"], "pruebas": r["pruebas"]})
+        if not a.sin_tiempos:
+            f["t_int (s)"] = num(c["tiempo_intercambio"], 6)
     for nombre, valor in c["metricas"]:
         f[nombre] = repr(valor) if exacta and isinstance(valor, float) else metricas.a_texto(valor)
     return [f[col] for col in columnas(a, con_ronda)]
@@ -513,7 +564,8 @@ def tabla_consola(corridas, a, con_ronda):
     quitar = {"caso", "S", "variante"}
     indices = [j for j, col in enumerate(cols) if col not in quitar]
     filas = [fila(c, n, a, con_ronda, exacta=False) for n, c in enumerate(corridas, start=1)]
-    filas = [[("RECHAZADA" if c["rechazo"] is not None and cols[j] == "f(S)" else f[j]) for j in indices]
+    filas = [[("RECHAZADA" if c["rechazo"] is not None and cols[j] in ("f(S)", "f voraz") else f[j])
+              for j in indices]
              for f, c in zip(filas, corridas)]
     return tabla_texto([cols[j] for j in indices], filas)
 
@@ -552,6 +604,8 @@ def nombre_de_salida(casos, a):
         if len(nombres) > LARGO_METRICAS:   # Windows limita la ruta a 260 caracteres: se resume con un crc32
             nombres = f"{len(a.metricas)}-{zlib.crc32(nombres.encode('utf-8')):08x}"
         partes.append("m-" + nombres)
+    if a.intercambio:
+        partes.append("intercambio")
     if a.sin_exacto:
         partes.append("sin-exacto")
     if a.sin_tiempos:

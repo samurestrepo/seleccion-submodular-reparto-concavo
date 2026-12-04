@@ -53,4 +53,6 @@ Si la métrica necesita algo que la corrida no trae (por ejemplo, f de otro conj
 - *¿Por qué `razon_f_opt` puede dar menos de 1?* Porque el voraz es aproximado: en la docente da 0.9978 (f = 145.57952, OPT = 145.90718), por encima de la garantía 1 − (1 − 1/5)^5 = 0.6723.
 - *¿Dónde se toca para agregar una?* Solo aquí: una función y una línea en `METRICAS`.
 
-_Última actualización: 2026-11-30 · creación (P-7 fase 4)_
+Con `--intercambio` (P-9) la corrida trae además la clave `intercambio` (la sección de `ronda.py`); entonces `S` y `f` son los finales, y `razon_f_opt` es la razón después de la búsqueda.
+
+_Última actualización: 2026-12-04 · clave `intercambio` de la corrida (P-9)_

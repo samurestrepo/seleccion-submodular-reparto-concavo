@@ -9,6 +9,16 @@ Orquesta una ronda completa (informe 6.1): verificar la entrada, Parte 2, Parte 
 | `ejecutar_ronda(instancia, repeticiones=REPETICIONES, variante=None)` | `Instancia`, R ≥ 1 (por omisión, 21; con R < 1 lanza `ValueError`) y la variante: `None` (base) o `"a"` (otra cosa lanza `ValueError`) | diccionario con entrada, selección, reparto, tiempos, verificaciones, traza, `todas_cumplen` y, solo en el formato de la profesora, `informativo`; con la variante (a), además `variante` (nombre, L, algoritmo, supuesto), `entrada.L` y en `seleccion` `costo`, `evaluaciones` y `origen` | algoritmos, por repetición: O(k·(N + M) + B(1 + lg k)) con cobertura, O(k·(N + A) + B(1 + lg k)) con influencia; con la variante (a), la selección es O(\|S\|·(N + A)) con influencia (ver `variante_costos.md`); más la verificación O(N + M + Σ min(L_i, B)) con cobertura, O(N + A) con influencia |
 | `resultado_de_error(nombre, mensaje)` | nombre del caso y mensaje | resultado rechazado de un archivo que no se pudo leer; N, k y B en `None` | O(1) |
 
+**`intercambio=True, max_pasadas=50`** (P-9, decisión 64): `ejecutar_ronda` acepta además estos dos parámetros, solo con `variante=None` (con otra, `ValueError` «el intercambio solo se aplica a la solución base»; `max_pasadas < 1` también es `ValueError`). Ver «Búsqueda local» abajo.
+
+## Búsqueda local por intercambio (opcional)
+- En la ejecución medida y en la de traza, después del voraz corre `intercambiar` (`red/intercambio_seleccion.py`) y el reparto se hace sobre el S mejorado.
+- Usa un **oráculo aparte**: el conteo del voraz no cambia y su verificación (k·N − k(k−1)/2) sigue igual. Tiene su propio reloj: `tiempos_segundos["intercambio"]` (mediana, mínimo, máximo). El tiempo de `"seleccion"` sigue siendo solo el del voraz.
+- **`seleccion`** trae entonces el equipo que **se reparte** (S y f finales), con `S_repartido` diciéndolo; sus contadores siguen siendo los del voraz.
+- **Sección `intercambio`:** `S_voraz`, `valor_voraz`, `S_final`, `valor_final`, `pasadas`, `pruebas`, `cambios`, `por_limite`, `max_pasadas`.
+- **Verificaciones:** las de la selección se hacen sobre el S del voraz; las de `verificaciones["intercambio"]` (`verificar_intercambio`) sobre el final; la del reparto, sobre el final. «Todas las repeticiones» y «traza = medida» comparan también el resultado de la búsqueda.
+- Costo adicional por repetición: O(P·k·(N − k)·(N + A)) con influencia (ver `intercambio_seleccion.md`). Sin `intercambio`, el resultado es el de siempre.
+
 ## Cómo funciona
 1. Verifica la entrada. Si algo falla, **no corre** los algoritmos: `_resultado_rechazado` devuelve la entrada, sus verificaciones, `todas_cumplen = False` y una traza vacía con `motivo_rechazo`.
 2. **Ejecución medida** (`_ejecucion_medida`): R veces corre la Parte 2 y luego la Parte 1 **sin traza**, con `time.perf_counter()` alrededor de cada una y un oráculo nuevo, creado fuera del reloj. La Parte 1 recibe los topes de la instancia. `_resumen_tiempos` calcula la mediana, el mínimo y el máximo de cada parte.

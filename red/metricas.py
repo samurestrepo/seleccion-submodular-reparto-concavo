@@ -20,6 +20,8 @@ La corrida es un diccionario con estas claves (las arma scripts/sustentacion.py)
     llamadas   llamadas a Δ (o evaluaciones de f, en la variante a) que contó el oráculo
     OPT, S_opt el óptimo de la selección y su S* (None si no se calculó)
     U_ref      utilidad del reparto de referencia (PD o enumeración; None si no se calculó)
+    intercambio   sección "intercambio" de ronda.py (solo con --intercambio; entonces S y f son los
+                  finales de la búsqueda local); si no, None o ausente
 """
 
 

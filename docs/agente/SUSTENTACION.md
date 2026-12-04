@@ -7,7 +7,7 @@ Herramienta principal: `scripts/sustentacion.py` (ficha: `docs/modulos/sustentac
 ```bash
 git checkout sustentacion
 git pull
-python -m pytest -q          # debe decir «passed» sin ningún «failed» (823 el 2026-11-30)
+python -m pytest -q          # debe decir «passed» sin ningún «failed» (887 el 2026-12-04, rama variante-intercambio-seleccion)
 python scripts/sustentacion.py casos/profesora --sin-tiempos --repeticiones 1
 ```
 La última orden debe mostrar S = N11, N14, N09, N15, N13; f(S) = 145.57952; U = 88.5640 y `[COINCIDE]` en el reparto.
@@ -25,6 +25,7 @@ La última orden debe mostrar S = N11, N14, N09, N15, N13; f(S) = 145.57952; U =
 | Costos de participación | `... --variante a` (Σ c(S) ≤ L reemplaza a \|S\| ≤ k) |
 | Rondas con fallos | `... --variante b --modo-fallo permanente --prob-fallo 0.2 --semilla-fallos 3 [--rondas 3]` (un bloque por ronda) |
 | Vecinos | `... --variante c1 --beta 0.2` o `--variante c2` |
+| Mejorar el voraz por intercambio (rama `variante-intercambio-seleccion`) | `... --intercambio` (solo solución base); con `ejecutar.py`: `--intercambio --max-pasadas 50`; experimento: `python scripts/comparar_intercambio.py` |
 | Salida comparable (sin reloj) | `... --sin-tiempos` |
 | Instancias grandes | `... --sin-exacto` (el exacto cuesta C(N, k) evaluaciones; la PD, Θ(k·B²)) |
 | Medir con menos repeticiones | `... --repeticiones 1` (por omisión 21, se reporta la mediana) |
@@ -119,6 +120,7 @@ El runner no se toca. Costo: el de leer la corrida (O(\|S\|) o menos), fuera del
    | Otra f submodular | fila «Otra función f submodular» |
    | Contar llamadas o el montículo | ya está (bloque y `salida.json`) |
    | Costos con presupuesto L | ya está: `--variante a` |
+   | Mejorar el equipo del voraz (búsqueda local, intercambio 1 a 1) | ya está en la rama `variante-intercambio-seleccion`: `--intercambio`; informe en `docs/cambios/INFORME_intercambio_seleccion.md` |
 4. **Si no hay receta:** hacer el cambio mínimo en `red/`, anotar en un comentario la línea del pseudocódigo que se toca, actualizar la ficha del módulo y agregar una prueba con un caso calculado a mano. Correr `python -m pytest` y después el runner sobre la docente para ver el efecto.
 5. Al final: mini-informe (sección 5) y commit en `sustentacion`.
 
@@ -147,4 +149,4 @@ El runner no se toca. Costo: el de leer la corrida (O(\|S\|) o menos), fuera del
 **Uso de IA:** el cambio se hizo con apoyo de IA (Claude, agente `ingeniero-red`) para <código / pruebas / redacción>. <Autor> revisó el código, corrió las pruebas y responde por el resultado.
 ```
 
-_Última actualización: 2026-11-30 · creación (P-7 fase 5)_
+_Última actualización: 2026-12-04 · `--intercambio` (P-9)_

@@ -107,6 +107,33 @@ def verificar_conteo_llamadas(N, k, llamadas):
                          f"contadas = {llamadas}, fórmula = {esperado}")]
 
 
+def verificar_intercambio(instancia, oraculo, resultado, valor_voraz):
+    """Búsqueda local: S final ⊆ V, sin repetidos y |S| = k; f(S final) recalculada = valor reportado;
+    f(S final) ≥ f(S del voraz); y, si no paró por límite, la última pasada hizo k·(N − k) pruebas.
+
+    resultado: un ResultadoIntercambio. valor_voraz: f del S del voraz. La última pasada no tiene cambio,
+    así que sus pruebas son el total menos las de las pasadas anteriores (cada una terminó en su cambio).
+    Tiempo O(N + k + pasadas) más `valor(S)`.
+    """
+    S, k, N = resultado.S, instancia.k, instancia.N
+    V = set(instancia.ids())
+    recalculado = oraculo.valor([v for v in S if v in V])
+    lista = [
+        Verificacion("S final ⊆ V", set(S) <= V, f"S = {S}"),
+        Verificacion("S final sin repetidos", len(set(S)) == len(S), f"|S| = {len(S)}"),
+        Verificacion("|S final| = k", len(S) == k, f"|S| = {len(S)}, k = {k}"),
+        Verificacion("f(S final) recalculada = valor reportado", _iguales(recalculado, resultado.valor),
+                     f"reportado = {resultado.valor}, recalculado = {recalculado}"),
+        Verificacion("f(S final) ≥ f(S del voraz)", recalculado >= valor_voraz or _iguales(recalculado, valor_voraz),
+                     f"final = {recalculado}, voraz = {valor_voraz}"),
+    ]
+    if not resultado.por_limite:
+        ultima = resultado.pruebas - sum(cambio.prueba for cambio in resultado.cambios)
+        lista.append(Verificacion("última pasada sin mejora = k·(N − k) pruebas", ultima == k * (N - k),
+                                  f"contadas = {ultima}, fórmula = {k * (N - k)}"))
+    return lista
+
+
 def verificar_reparto(S, B, utilidades, resultado_reparto, topes=None):
     """Parte 1: x_i entero en [0, B] y ≤ c_i, Σ x_i = mín(B, Σ c_i), y la utilidad coincide con Σ u_i(x_i).
 

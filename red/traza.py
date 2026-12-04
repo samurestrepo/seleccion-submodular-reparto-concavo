@@ -21,6 +21,7 @@ class Traza:
     def __init__(self):
         self.pasos_seleccion = []
         self.unidades_reparto = []
+        self.pasadas_intercambio = []   # solo con la búsqueda local por intercambio
         self.motivo_rechazo = None   # lista de textos si el caso se rechazó; None si corrió
 
     def paso_seleccion(self, paso, aportes, elegido, ganancia, valor):
@@ -45,6 +46,14 @@ class Traza:
             "costo_despues": costo_despues,
         })
 
+    def pasada_intercambio(self, pasada, pruebas, cambio):
+        """Una pasada de la búsqueda local: cuántas pruebas hizo y el Cambio aceptado (None si no mejoró)."""
+        self.pasadas_intercambio.append({
+            "pasada": pasada,
+            "pruebas": pruebas,
+            "cambio": None if cambio is None else cambio._asdict(),
+        })
+
     def unidad_reparto(self, unidad, nodo, ganancia):
         """Una unidad del reparto: qué nodo la recibe y cuánto aporta."""
         self.unidades_reparto.append({"unidad": unidad, "nodo": nodo, "ganancia": ganancia})
@@ -54,8 +63,11 @@ class Traza:
         self.motivo_rechazo = motivos
 
     def a_diccionario(self):
-        """La traza como diccionario para JSON. "motivo_rechazo" solo aparece si hubo rechazo."""
+        """La traza como diccionario para JSON. "motivo_rechazo" solo aparece si hubo rechazo, y
+        "pasadas_intercambio" solo si se corrió la búsqueda local."""
         datos = {"pasos_seleccion": self.pasos_seleccion, "unidades_reparto": self.unidades_reparto}
+        if self.pasadas_intercambio:
+            datos["pasadas_intercambio"] = self.pasadas_intercambio
         if self.motivo_rechazo is not None:
             datos["motivo_rechazo"] = self.motivo_rechazo
         return datos
@@ -79,6 +91,24 @@ def _lineas_informativo(informativo):
         f"  Variante (b): numero_rondas = {b['numero_rondas']}; {b['nota']}",
         "",
     ]
+
+
+def _lineas_intercambio(resultado):
+    """La sección de la búsqueda local: una línea por pasada y el resultado. Tiempo O(pasadas + k)."""
+    r = resultado["intercambio"]
+    lineas = ["== Búsqueda local por intercambio =="]
+    for p in resultado["traza"]["pasadas_intercambio"]:
+        c = p["cambio"]
+        if c is None:
+            lineas.append(f"  Pasada {p['pasada']}: {p['pruebas']} pruebas, ninguna mejora")
+        else:
+            lineas.append(f"  Pasada {p['pasada']}, prueba {c['prueba']}: sale {c['sale']}, entra {c['entra']}; "
+                          f"f = {_numero(c['valor_antes'])} → {_numero(c['valor_despues'])}")
+    limite = f"; paró por el límite de {r['max_pasadas']} pasadas" if r["por_limite"] else ""
+    lineas.append(f"  Resultado: S = {r['S_final']}, f(S) = {_numero(r['valor_final'])} "
+                  f"(voraz: {_numero(r['valor_voraz'])}), pasadas = {r['pasadas']}, pruebas = {r['pruebas']}{limite}")
+    lineas.append("")
+    return lineas
 
 
 def a_texto(resultado):
@@ -135,9 +165,14 @@ def a_texto(resultado):
                       f"≤ L = {_numero(resultado['variante']['L'])}; origen = {s['origen']}; "
                       f"evaluaciones de f = {s['evaluaciones']}")
     else:
-        lineas.append(f"  Resultado: S = {s['S']}, f(S) = {_numero(s['valor'])}, "
+        voraz = s   # con la búsqueda local, "seleccion" trae el S final: el del voraz está en "intercambio"
+        if "intercambio" in resultado:
+            voraz = {"S": resultado["intercambio"]["S_voraz"], "valor": resultado["intercambio"]["valor_voraz"]}
+        lineas.append(f"  Resultado: S = {voraz['S']}, f(S) = {_numero(voraz['valor'])}, "
                       f"llamadas a Δ = {s['llamadas_ganancia']}")
     lineas.append("")
+    if "intercambio" in resultado:
+        lineas.extend(_lineas_intercambio(resultado))
 
     lineas.append("== Parte 1: reparto del presupuesto (voraz con montículo) ==")
     for u in resultado["traza"]["unidades_reparto"]:
@@ -147,7 +182,10 @@ def a_texto(resultado):
     lineas.append(f"  Resultado: {reparto}; utilidad total = {r['utilidad']:.6f}")
     lineas.append("")
 
-    for parte, titulo in (("seleccion", "Parte 2"), ("reparto", "Parte 1"), ("ejecucion", "Ejecución")):
+    for parte, titulo in (("seleccion", "Parte 2"), ("intercambio", "Búsqueda local"), ("reparto", "Parte 1"),
+                          ("ejecucion", "Ejecución")):
+        if parte not in resultado["verificaciones"]:   # "intercambio" solo existe con la búsqueda local
+            continue
         lineas.append(f"== Verificación: {titulo} ==")
         for v in resultado["verificaciones"][parte]:
             lineas.append(f"  [{'OK' if v['cumple'] else 'FALLA'}] {v['nombre']}: {v['detalle']}")
@@ -160,6 +198,8 @@ def a_texto(resultado):
     lineas.append(f"== Tiempos: mediana de {t['repeticiones']} repeticiones "
                   "(solo los algoritmos, sin lectura ni escritura) ==")
     lineas.append(f"  Parte 2 (selección): {t['seleccion']['mediana']:.9f} s")
+    if "intercambio" in t:
+        lineas.append(f"  Búsqueda local:      {t['intercambio']['mediana']:.9f} s")
     lineas.append(f"  Parte 1 (reparto):   {t['reparto']['mediana']:.9f} s")
     lineas.append("")
     lineas.append(f"TODAS LAS VERIFICACIONES: {'CUMPLEN' if resultado['todas_cumplen'] else 'HAY FALLAS'}")

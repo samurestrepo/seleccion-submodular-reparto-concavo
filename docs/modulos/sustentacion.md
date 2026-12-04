@@ -30,6 +30,8 @@ c = número de corridas (casos × valores de k × valores de B, por T rondas con
 7. **Métricas:** `calcular_metricas` de `red/metricas.py` sobre cada corrida ejecutada.
 8. **Salidas** en `--salida` (por omisión `resultados/sustentacion/`, que git ignora): `<nombre>.txt` = la consola (sin la última línea «Escrito: …»), `<nombre>.md` (comando y tabla resumen, una fila por corrida) y `<nombre>.csv` (las mismas columnas, números con `repr`). `<nombre>` = casos + `k…` + `B…` + variante + métricas + `sin-exacto`/`sin-tiempos`.
 
+**`--intercambio`** (P-9): pasa `intercambio=True` a `ejecutar_ronda` (P_máx = 50); no tiene algoritmo propio. Con `--variante` es error de uso (código 2). El bloque muestra el S y f del voraz con la razón **antes**, luego los cambios, el S final, la razón **después**, las pasadas y las pruebas; el reparto es sobre el S final. La tabla cambia `f(S)` y `f/OPT` por `f voraz`, `f interc.`, `OPT`, `razón antes`, `razón después`, `pasadas`, `pruebas` (y `t_int (s)`). El nombre de los archivos agrega `intercambio`. Con `--sin-exacto` las razones quedan vacías. Sin la opción, la salida es la de antes.
+
 ## Por qué así
 - **Reutilizar, no duplicar:** las corridas pasan por las mismas funciones que `ejecutar.py`, así que lo que se muestra en la sustentación es lo mismo que se entregó. Los validadores de argumentos (`_beta`, `_probabilidad`, `_entero_positivo`) y `buscar_casos` se importan de `ejecutar.py`.
 - **Copia superficial para el barrido:** cambiar k y B no toca nodos ni grafo; la copia cuesta O(1) y no altera la instancia leída.
@@ -52,4 +54,4 @@ Pruebas a revisar: `pruebas/test_sustentacion.py`.
 - *¿Por qué la selección dice `[DIFIERE]` con k = 5?* Porque el voraz es aproximado: f(S)/OPT = 0.997754, por encima de la garantía 0.6723. El reparto sí coincide: el voraz de la Parte 1 es óptimo.
 - *¿Cuánto cuesta verificar contra el exacto?* C(N, k) evaluaciones de f (3003 en la docente) y Θ(k·B²) candidatos de la PD; por eso tienen límite y `--sin-exacto`.
 
-_Última actualización: 2026-11-30 · creación (P-7 fases 3 y 6)_
+_Última actualización: 2026-12-04 · opción `--intercambio` (P-9)_

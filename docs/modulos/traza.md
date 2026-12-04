@@ -36,4 +36,6 @@ Los algoritmos llaman a la traza solo si la reciben (línea 9 de SELECCIONAR-NOD
 
 `a_texto` con la variante (a) (P-4 fase 1): línea `VARIANTE (a)` bajo la cabecera, pasos con `Δ/c(v) = Δ/c = cociente` y `Σ c(S)`, y en el resultado `Σ c(S) ≤ L`, `origen` y `evaluaciones de f`. Sin variante, el texto es idéntico al de antes.
 
-_Última actualización: 2026-11-16 · `paso_seleccion_costos` y reporte de la variante (a) (P-4 fase 1)_
+Búsqueda local (P-9): `.pasada_intercambio(pasada, pruebas, cambio)` anota una pasada (O(1)); `a_diccionario` agrega `pasadas_intercambio` solo si hubo. Con la sección `intercambio` en el resultado, `a_texto` muestra el S del voraz en la Parte 2, después `== Búsqueda local por intercambio ==` (`_lineas_intercambio`), la verificación «Búsqueda local» y su tiempo. Sin ella, el texto es el de antes.
+
+_Última actualización: 2026-12-04 · pasadas de la búsqueda local (P-9)_

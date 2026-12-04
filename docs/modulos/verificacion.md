@@ -61,4 +61,6 @@ Las tres de la variante (c) tienen sus ramas de fallo en `pruebas/test_variante_
 - **¿Cómo revisa la concavidad sin recorrer B?** En log y raíz basta a > 0, porque la derivada es positiva y decrece para todo x. En tabla recorre su lista: después de ella todo vale 0.
 - **¿Cuánto cuesta verificar la entrada?** O(N + Σ min(L_i, B)) esperado, y no entra en los tiempos medidos.
 
-_Última actualización: 2026-11-17 · tres verificaciones de la variante (c): grafo y familia log, reparto de c2 y voraz contra la enumeración (P-4 fase 3)_
+**Búsqueda local** (P-9): `verificar_intercambio(instancia, oraculo, resultado, valor_voraz)` comprueba S final ⊆ V, sin repetidos y |S| = k; f(S final) recalculada = valor reportado; f(S final) ≥ f del voraz (con tolerancia); y, si no paró por límite, que la última pasada hiciera k·(N − k) pruebas (total menos las de las pasadas con cambio). Tiempo O(N + k + pasadas) más una evaluación de f. Prueba: `test_intercambio_seleccion.py::test_la_verificacion_detecta_cada_falla`.
+
+_Última actualización: 2026-12-04 · `verificar_intercambio` (P-9)_

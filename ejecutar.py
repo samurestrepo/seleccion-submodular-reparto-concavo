@@ -12,6 +12,9 @@ Uso (desde la raíz del repositorio):
                                                         # variante (b): T rondas con nodos que fallan
     python ejecutar.py casos/profesora --variante c2 --beta 0.2 --limite-repartos 302792         --salida resultados/variantes/c2_profesora   # variante (c): vecinos que alteran la utilidad (c1 o c2)
 
+    python ejecutar.py casos/profesora --intercambio [--max-pasadas 50]
+                                                        # búsqueda local por intercambio tras el voraz (solo base)
+
 Por cada caso escribe en <salida>/<nombre_del_caso>/:
     salida.json   resultado, tiempos (mediana, mínimo, máximo y R) y verificaciones
     traza.json    paso a paso de los dos voraces (o el motivo, si el caso se rechazó)
@@ -27,7 +30,8 @@ import os
 import sys
 
 from red.entrada import ErrorDeFormato, leer_instancia, nombre_del_caso
-from red.ronda import REPETICIONES, ejecutar_ronda, resultado_de_error
+from red.intercambio_seleccion import MAX_PASADAS
+from red.ronda import REPETICIONES, SOLO_BASE, ejecutar_ronda, resultado_de_error
 from red.traza import a_texto, escribir_json
 from red.variante_rondas import MODOS, PROBABILIDAD_FALLO, SEMILLA_FALLOS, a_texto_rondas, ejecutar_rondas
 from red.variante_vecinos import BETA, LIMITE_REPARTOS, MODELOS, a_texto_vecinos, ejecutar_variante_c
@@ -124,12 +128,14 @@ def _imprimir_rondas(nombre, resultado):
               f"razon = {razon}, U_r = {r['reparto']['utilidad']:.4f}")
 
 
-def correr_caso(ruta, salida, repeticiones=REPETICIONES, variante=None, fallos=None, vecinos=None):
+def correr_caso(ruta, salida, repeticiones=REPETICIONES, variante=None, fallos=None, vecinos=None,
+                intercambio=False, max_pasadas=MAX_PASADAS):
     """Lee un caso, corre su ronda (o sus T rondas), guarda sus evidencias e imprime. Devuelve el resultado.
 
     repeticiones es R, las veces que se repite la ejecución medida; variante es None (base), "a", "b", "c1" o "c2".
     fallos son los parámetros de la variante (b): diccionario con modo, prob_fallo, semilla y rondas.
     vecinos son los de la variante (c): diccionario con beta y limite (de la enumeración).
+    intercambio (solo base): búsqueda local tras el voraz, con a lo sumo max_pasadas pasadas.
     Un archivo malo no detiene el lote: devuelve un resultado rechazado. Si no se pudo
     ni abrir, no escribe evidencias, porque no hay caso del cual dejar constancia.
     """
@@ -150,7 +156,7 @@ def correr_caso(ruta, salida, repeticiones=REPETICIONES, variante=None, fallos=N
     elif variante in MODELOS:
         resultado = ejecutar_variante_c(instancia, variante, repeticiones=repeticiones, **(vecinos or {}))
     else:
-        resultado = ejecutar_ronda(instancia, repeticiones, variante)
+        resultado = ejecutar_ronda(instancia, repeticiones, variante, intercambio, max_pasadas)
     guardar_evidencias(resultado, os.path.join(salida, nombre))
     if "rondas" in resultado:
         _imprimir_rondas(nombre, resultado)
@@ -166,11 +172,16 @@ def correr_caso(ruta, salida, repeticiones=REPETICIONES, variante=None, fallos=N
         ex = resultado["exacto"]
         opt = f"OPT = {ex['OPT']:.4f}, razon = {ex['razon']:.6f}" if ex["disponible"] else "OPT no disponible"
         costo = f"modelo {resultado['variante_c']['modelo']}, beta = {resultado['variante_c']['beta']}, {opt}, "
+    tiempo_intercambio = ""
+    if "intercambio" in resultado:   # búsqueda local: S y f(S) son los finales; aquí se muestra el voraz
+        r = resultado["intercambio"]
+        costo = f"intercambio: voraz f = {r['valor_voraz']}, pasadas = {r['pasadas']}, pruebas = {r['pruebas']}, "
+        tiempo_intercambio = f", intercambio {t['intercambio']['mediana']:.6f} s"
     print(f"[{'OK' if resultado['todas_cumplen'] else 'FALLA'}] {nombre}: "
           f"S = {resultado['seleccion']['S']}, f(S) = {resultado['seleccion']['valor']}, {costo}"
           f"utilidad = {resultado['reparto']['utilidad']:.4f}, "
           f"tiempos (mediana de {t['repeticiones']}) = "
-          f"{t['seleccion']['mediana']:.6f} s + {t['reparto']['mediana']:.6f} s")
+          f"{t['seleccion']['mediana']:.6f} s + {t['reparto']['mediana']:.6f} s{tiempo_intercambio}")
     return resultado
 
 
@@ -259,7 +270,13 @@ def main(argumentos=None):
     p.add_argument("--limite-repartos", type=_entero_positivo, default=LIMITE_REPARTOS,
                    help="variantes c1 y c2: maximo de repartos que enumera el exacto de referencia; si hay "
                         f"mas, no corre (por omision: {LIMITE_REPARTOS})")
+    p.add_argument("--intercambio", action="store_true",
+                   help="busqueda local por intercambio 1 a 1 despues del voraz de seleccion (solo solucion base)")
+    p.add_argument("--max-pasadas", type=_entero_positivo, default=MAX_PASADAS,
+                   help=f"con --intercambio: maximo de pasadas (por omision: {MAX_PASADAS})")
     a = p.parse_args(argumentos)
+    if a.intercambio and a.variante is not None:
+        p.error(SOLO_BASE)
     vecinos = {"beta": a.beta, "limite": a.limite_repartos}
     fallos = {"modo": a.modo_fallo, "prob_fallo": a.prob_fallo, "semilla": a.semilla_fallos, "rondas": a.rondas}
     encabezado = ENCABEZADO_RONDAS if a.variante == "b" else ENCABEZADO
@@ -280,7 +297,8 @@ def main(argumentos=None):
             hubo_fallas = True
             continue
         primera_ruta[clave] = ruta
-        resultado = correr_caso(ruta, a.salida, a.repeticiones, a.variante, fallos, vecinos)
+        resultado = correr_caso(ruta, a.salida, a.repeticiones, a.variante, fallos, vecinos,
+                                a.intercambio, a.max_pasadas)
         if a.variante == "b":
             filas += filas_resumen_rondas(resultado)
         else:
