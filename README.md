@@ -143,3 +143,5 @@ docs/modulos/        una ficha por archivo de código
 docs/agente/         bitácora técnica, mapa, decisiones y guía de cambios
 docs/curso/          enunciado y guía de la entrega
 ```
+
+**Authorship.** Individual project. I defined the assumptions and the design decisions, did the Θ(N·k) analysis and verified the results (brute-force comparison and bound checks). Built with an AI coding agent.
